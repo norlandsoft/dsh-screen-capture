@@ -645,6 +645,9 @@ window.__ModuleLoader__.load({
       ['#111827', 'preview.colorBlack'],
     ]
 
+    const FALLBACK_FONT_FAMILY =
+      '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif'
+
     function annotationLineWidth(width, height) {
       return Math.max(5, Math.round(Math.min(width, height) * 0.007))
     }
@@ -653,7 +656,7 @@ window.__ModuleLoader__.load({
       return Math.max(24, Math.round(Math.min(width, height) * 0.03))
     }
 
-    function drawAnnotationShape(context, shape, lineWidth) {
+    function drawAnnotationShape(context, shape, lineWidth, fontFamily) {
       if (shape.type === 'ellipse') {
         const centerX = (shape.x1 + shape.x2) / 2
         const centerY = (shape.y1 + shape.y2) / 2
@@ -741,17 +744,17 @@ window.__ModuleLoader__.load({
         const fontSize = shape.fontSize ?? 24
         context.save()
         context.fillStyle = shape.color
-        context.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif`
+        context.font = `600 ${fontSize}px ${fontFamily}`
         context.textBaseline = 'top'
         context.fillText(text, shape.x, shape.y)
         context.restore()
       }
     }
 
-    function drawAnnotationLayer(context, shapes, draft, width, height) {
+    function drawAnnotationLayer(context, shapes, draft, width, height, fontFamily) {
       const lineWidth = annotationLineWidth(width, height)
-      for (const shape of shapes) drawAnnotationShape(context, shape, lineWidth)
-      if (draft !== null) drawAnnotationShape(context, draft, lineWidth)
+      for (const shape of shapes) drawAnnotationShape(context, shape, lineWidth, fontFamily)
+      if (draft !== null) drawAnnotationShape(context, draft, lineWidth, fontFamily)
     }
 
     function mosaicRadius(width, height) {
@@ -846,6 +849,17 @@ window.__ModuleLoader__.load({
         }
       }, [preview.blob, paintBlob, controller, t])
 
+      const currentUiFont = () => {
+        const element = canvasRef.current ?? annotateOverlayRef.current
+        if (element === null) return FALLBACK_FONT_FAMILY
+        try {
+          const family = getComputedStyle(element).fontFamily
+          return family.length > 0 ? family : FALLBACK_FONT_FAMILY
+        } catch {
+          return FALLBACK_FONT_FAMILY
+        }
+      }
+
       const renderVisible = () => {
         const canvas = canvasRef.current
         const base = baseCanvasRef.current
@@ -856,7 +870,14 @@ window.__ModuleLoader__.load({
         if (context === null) return
         context.clearRect(0, 0, canvas.width, canvas.height)
         context.drawImage(base, 0, 0)
-        drawAnnotationLayer(context, annotations, draft, canvas.width, canvas.height)
+        drawAnnotationLayer(
+          context,
+          annotations,
+          draft,
+          canvas.width,
+          canvas.height,
+          currentUiFont(),
+        )
       }
 
       React.useEffect(() => {
@@ -924,7 +945,14 @@ window.__ModuleLoader__.load({
         if (base === null) return
         const context = base.getContext('2d')
         if (context === null) return
-        drawAnnotationLayer(context, annotations, null, base.width, base.height)
+        drawAnnotationLayer(
+          context,
+          annotations,
+          null,
+          base.width,
+          base.height,
+          currentUiFont(),
+        )
         setAnnotations([])
       }
 
@@ -1220,7 +1248,14 @@ window.__ModuleLoader__.load({
             return
           }
           context.drawImage(base, 0, 0)
-          drawAnnotationLayer(context, annotations, null, canvas.width, canvas.height)
+          drawAnnotationLayer(
+            context,
+            annotations,
+            null,
+            canvas.width,
+            canvas.height,
+            currentUiFont(),
+          )
           canvas.toBlob((blob) => {
             if (blob === null) reject(new Error('could not encode the preview image'))
             else resolve(blob)
