@@ -691,29 +691,45 @@ window.__ModuleLoader__.load({
         const deltaY = shape.y2 - shape.y1
         const distance = Math.hypot(deltaX, deltaY)
         if (distance < 2) return
-        const angle = Math.atan2(deltaY, deltaX)
-        const headLength = Math.min(Math.max(lineWidth * 4, 12), distance * 0.6)
-        const headAngle = Math.PI / 7
+        const unitX = deltaX / distance
+        const unitY = deltaY / distance
+        const normalX = -unitY
+        const normalY = unitX
+        const headLength = Math.min(distance * 0.45, Math.max(14, distance * 0.2))
+        const headWidth = headLength * 1.15
+        const neckWidth = Math.max(2, headWidth * 0.2)
+        const tailWidth = Math.max(1, headWidth * 0.03)
+        const baseX = shape.x2 - unitX * headLength
+        const baseY = shape.y2 - unitY * headLength
+        const side = (width, atBase) => {
+          const x = atBase ? baseX : shape.x1
+          const y = atBase ? baseY : shape.y1
+          return [x + normalX * width * 0.5, y + normalY * width * 0.5]
+        }
+        const points = [
+          [shape.x2, shape.y2],
+          side(headWidth, true),
+          side(neckWidth, true),
+          side(tailWidth, false),
+          [
+            shape.x1 - normalX * tailWidth * 0.5,
+            shape.y1 - normalY * tailWidth * 0.5,
+          ],
+          [baseX - normalX * neckWidth * 0.5, baseY - normalY * neckWidth * 0.5],
+          [baseX - normalX * headWidth * 0.5, baseY - normalY * headWidth * 0.5],
+        ]
         context.save()
+        context.fillStyle = shape.color
         context.strokeStyle = shape.color
-        context.lineWidth = lineWidth
-        context.lineCap = 'round'
+        context.lineWidth = 1
         context.lineJoin = 'round'
         context.beginPath()
-        context.moveTo(shape.x1, shape.y1)
-        context.lineTo(shape.x2, shape.y2)
-        context.stroke()
-        context.beginPath()
-        context.moveTo(shape.x2, shape.y2)
-        context.lineTo(
-          shape.x2 - headLength * Math.cos(angle - headAngle),
-          shape.y2 - headLength * Math.sin(angle - headAngle),
-        )
-        context.moveTo(shape.x2, shape.y2)
-        context.lineTo(
-          shape.x2 - headLength * Math.cos(angle + headAngle),
-          shape.y2 - headLength * Math.sin(angle + headAngle),
-        )
+        context.moveTo(points[0][0], points[0][1])
+        for (let index = 1; index < points.length; index += 1) {
+          context.lineTo(points[index][0], points[index][1])
+        }
+        context.closePath()
+        context.fill()
         context.stroke()
         context.restore()
         return

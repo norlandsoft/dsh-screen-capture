@@ -1,6 +1,6 @@
 {
   "name": "dsh-screen-capture",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Screen capture from the DSH session header: select an area, a window, or the full screen, then annotate/edit (shapes, arrows, text, mosaic), copy, or save through a native save dialog.",
