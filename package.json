@@ -1,6 +1,6 @@
 {
   "name": "dsh-screen-capture",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Screen capture from the DSH session header: select an area, a window, or the full screen, then annotate/edit (shapes, arrows, text, mosaic), copy, or save through a native save dialog.",
@@ -29,5 +29,8 @@
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
   }
 }

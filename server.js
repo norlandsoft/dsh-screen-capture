@@ -8,8 +8,9 @@
  *   POST /dsh-screen-capture/save     -> ask for a path with a native save dialog, then write the PNG
  *   POST /dsh-screen-capture/copy     -> put a PNG on the system clipboard
  *
- * All three routes use the same Host/Origin and browser-session admission as
- * `/api`, and every temporary file is removed in a `finally` block.
+ * All three routes require an authenticated WebServer Peer; the Token
+ * provider and Connection supply admission. Every temporary file is removed
+ * in a `finally` block.
  */
 import { execFile, spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
@@ -26,8 +27,8 @@ const ROUTE_COPY = '/dsh-screen-capture/copy'
 const MAX_IMAGE_BYTES = 64 * 1024 * 1024
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
-/** The web server and its admission contract are hard dependencies. */
-export const inject = ['webServer', 'connection']
+/** The web server is the only hard dependency; it owns admission. */
+export const inject = ['webServer']
 
 /** Register one route per capability, each removed with the plugin. */
 export function apply(ctx) {
@@ -36,6 +37,7 @@ export function apply(ctx) {
       ctx.webServer.register({
         kind: 'exact',
         path: ROUTE_CAPTURE,
+        auth: 'required',
         handler: (req, res) => handleCapture(ctx, req, res),
       }),
     'dsh-screen-capture: capture route',
@@ -45,6 +47,7 @@ export function apply(ctx) {
       ctx.webServer.register({
         kind: 'exact',
         path: ROUTE_SAVE,
+        auth: 'required',
         handler: (req, res) => handleSave(ctx, req, res),
       }),
     'dsh-screen-capture: save route',
@@ -54,6 +57,7 @@ export function apply(ctx) {
       ctx.webServer.register({
         kind: 'exact',
         path: ROUTE_COPY,
+        auth: 'required',
         handler: (req, res) => handleCopy(ctx, req, res),
       }),
     'dsh-screen-capture: copy route',
@@ -62,7 +66,6 @@ export function apply(ctx) {
 
 /** Capture the main display, or the native region selection, as a PNG. */
 async function handleCapture(ctx, req, res) {
-  if (rejectRequest(ctx, req, res)) return
   if (req.method !== 'POST') {
     sendJson(res, 405, { ok: false, message: 'method not allowed' })
     return
@@ -124,7 +127,6 @@ async function handleCapture(ctx, req, res) {
 
 /** Ask for a save location with a native dialog, then write the PNG there. */
 async function handleSave(ctx, req, res) {
-  if (rejectRequest(ctx, req, res)) return
   if (req.method !== 'POST') {
     sendJson(res, 405, { ok: false, message: 'method not allowed' })
     return
@@ -155,7 +157,6 @@ async function handleSave(ctx, req, res) {
 
 /** Copy one uploaded PNG to the operating system clipboard. */
 async function handleCopy(ctx, req, res) {
-  if (rejectRequest(ctx, req, res)) return
   if (req.method !== 'POST') {
     sendJson(res, 405, { ok: false, message: 'method not allowed' })
     return
@@ -531,15 +532,6 @@ async function execFileChecked(command, args, options) {
   } catch (error) {
     throw new Error(`${basename(command)}: ${cleanError(error)}`)
   }
-}
-
-/** Reuse the `/api` Host/Origin and browser-session admission. */
-function rejectRequest(ctx, req, res) {
-  const rejection = ctx.connection.requestRejection(req)
-  if (rejection === undefined) return false
-  res.writeHead(rejection)
-  res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
-  return true
 }
 
 /** Reject a body that is larger than the PNG routes accept. */
