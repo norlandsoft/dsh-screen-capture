@@ -698,8 +698,12 @@ window.__ModuleLoader__.load({
         const unitY = deltaY / distance
         const normalX = -unitY
         const normalY = unitX
-        const headLength = Math.min(distance * 0.45, Math.max(14, distance * 0.2))
-        const headWidth = headLength * 1.15
+        const headLength = Math.min(
+          distance * 0.45,
+          Math.max(14, distance * 0.2),
+          lineWidth * 10,
+        )
+        const headWidth = Math.min(headLength * 0.95, lineWidth * 6)
         const neckWidth = Math.max(2, headWidth * 0.2)
         const tailWidth = Math.max(1, headWidth * 0.03)
         const baseX = shape.x2 - unitX * headLength
